@@ -1065,6 +1065,8 @@ spec:
                   value: 64Mi
                 - name: STATIC_PLUGIN_CPU_LIMIT
                 - name: STATIC_PLUGIN_MEMORY_LIMIT
+                - name: DEFAULT_OPERANDS_NAMESPACE
+                  value: openshift-network-observability
                 image: quay.io/netobserv/network-observability-operator:2.0.3-community
                 imagePullPolicy: Always
                 livenessProbe:
