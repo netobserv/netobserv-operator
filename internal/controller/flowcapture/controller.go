@@ -509,13 +509,10 @@ func (r *Reconciler) reconcileCollectorResources(ctx context.Context, fc *flowca
 			return err
 		}
 	}
-	for _, object := range []client.Object{desiredCollectorServiceAccount(names), r.desiredCollector(fc, image, names)} {
+	for _, object := range []client.Object{desiredCollectorServiceAccount(names), desiredCollectorRoleBinding(names), r.desiredCollector(fc, image, names)} {
 		if err := r.ensure(ctx, fc, object); err != nil {
 			return err
 		}
-	}
-	if err := r.ensureCollectorRoleBinding(ctx, fc, names); err != nil {
-		return err
 	}
 	networkPolicy, err := r.desiredCollectorNetworkPolicy(ctx, fc, names.AgentNamespace)
 	if err != nil {
@@ -1017,56 +1014,6 @@ func (r *Reconciler) desiredCollectorNetworkPolicy(_ context.Context, fc *flowca
 
 func desiredCollectorServiceAccount(names *captureNames) *corev1.ServiceAccount {
 	return sharedcapture.BuildServiceAccount(names.CollectorServiceAccount, names.CollectorNamespace)
-}
-
-// ensureCollectorRoleBinding migrates the binding created by versions which
-// granted the collector a namespaced Role. RoleRef is immutable, so the old
-// binding must be deleted before it can be recreated against the shared
-// pod-patcher ClusterRole.
-func (r *Reconciler) ensureCollectorRoleBinding(ctx context.Context, fc *flowcapturev1alpha1.FlowCapture, names *captureNames) error {
-	desired := desiredCollectorRoleBinding(names)
-	if err := controllerutil.SetControllerReference(fc, desired, r.Scheme()); err != nil {
-		return err
-	}
-
-	current := &rbacv1.RoleBinding{}
-	key := client.ObjectKeyFromObject(desired)
-	if err := r.Get(ctx, key, current); err != nil {
-		if errors.IsNotFound(err) {
-			return r.Create(ctx, desired)
-		}
-		return err
-	}
-
-	if current.RoleRef == desired.RoleRef {
-		if resourcesEqual(desired, current) {
-			return nil
-		}
-		desired.SetResourceVersion(current.GetResourceVersion())
-		return r.Update(ctx, desired)
-	}
-
-	// Only replace the binding we created for this FlowCapture. A conflicting
-	// binding must never be deleted just because it has the expected name.
-	if !isLegacyCollectorRoleBinding(current, fc, names) {
-		return fmt.Errorf("collector RoleBinding %q has an unexpected immutable roleRef %q/%q", key.Name, current.RoleRef.Kind, current.RoleRef.Name)
-	}
-	uid := current.UID
-	if err := r.Delete(ctx, current, client.Preconditions{UID: &uid}); err != nil && !errors.IsNotFound(err) {
-		return fmt.Errorf("cannot migrate collector RoleBinding %q: %w", key.Name, err)
-	}
-	if err := r.Create(ctx, desired); err != nil {
-		// The API server may still be completing the delete. Returning the error
-		// makes the controller retry and create the replacement on the next pass.
-		return fmt.Errorf("cannot recreate collector RoleBinding %q: %w", key.Name, err)
-	}
-	return nil
-}
-
-func isLegacyCollectorRoleBinding(binding *rbacv1.RoleBinding, fc *flowcapturev1alpha1.FlowCapture, names *captureNames) bool {
-	return binding.RoleRef.Kind == "Role" &&
-		binding.RoleRef.Name == names.CollectorServiceAccount &&
-		metav1.IsControlledBy(binding, fc)
 }
 
 func desiredCollectorRoleBinding(names *captureNames) *rbacv1.RoleBinding {

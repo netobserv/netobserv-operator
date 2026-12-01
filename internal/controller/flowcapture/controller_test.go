@@ -7,13 +7,11 @@ import (
 
 	flowcapturev1alpha1 "github.com/netobserv/netobserv-operator/api/flowcapture/v1alpha1"
 	"github.com/netobserv/netobserv-operator/internal/pkg/manager"
-	"github.com/netobserv/netobserv-operator/internal/pkg/roles"
 	sharedcapture "github.com/netobserv/netobserv-operator/pkg/capture"
 	securityv1 "github.com/openshift/api/security/v1"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/utils/ptr"
@@ -334,35 +332,6 @@ func TestResourcesEqualIgnoresDaemonSetStatus(t *testing.T) {
 
 	if !resourcesEqual(desired, current) {
 		t.Fatal("expected DaemonSet status to be ignored")
-	}
-}
-
-func TestIsLegacyCollectorRoleBinding(t *testing.T) {
-	r := &Reconciler{config: &manager.Config{Namespace: "netobserv"}}
-	fc := &flowcapturev1alpha1.FlowCapture{ObjectMeta: metav1.ObjectMeta{Name: "capture", Namespace: "team-a", UID: "capture-uid"}}
-	names := r.captureNames(fc)
-	owner := true
-	tests := []struct {
-		name  string
-		ref   rbacv1.RoleRef
-		owned bool
-		want  bool
-	}{
-		{"legacy owned Role", rbacv1.RoleRef{Kind: "Role", Name: names.CollectorServiceAccount}, true, true},
-		{"different Role", rbacv1.RoleRef{Kind: "Role", Name: "other"}, true, false},
-		{"unowned legacy Role", rbacv1.RoleRef{Kind: "Role", Name: names.CollectorServiceAccount}, false, false},
-		{"already migrated", rbacv1.RoleRef{Kind: "ClusterRole", Name: string(roles.PodPatcherRole)}, true, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			binding := &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{OwnerReferences: nil}, RoleRef: tt.ref}
-			if tt.owned {
-				binding.OwnerReferences = []metav1.OwnerReference{{APIVersion: flowcapturev1alpha1.GroupVersion.String(), Kind: "FlowCapture", Name: fc.Name, UID: fc.UID, Controller: &owner}}
-			}
-			if got := isLegacyCollectorRoleBinding(binding, fc, &names); got != tt.want {
-				t.Fatalf("isLegacyCollectorRoleBinding() = %v, want %v", got, tt.want)
-			}
-		})
 	}
 }
 
