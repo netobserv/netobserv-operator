@@ -19,7 +19,7 @@ To release them, a tag in the format "v1.6.0-community" or "v1.6.0-crc0" must be
 E.g:
 
 ```bash
-version="v2.0.2-community"
+version="v2.0.3-community"
 git tag -a "$version" -m "$version"
 git push upstream --tags
 ```
@@ -38,7 +38,7 @@ Then:
 BUNDLE_SET_DATE=true make update-bundle
 
 # Set desired operator version - CAREFUL, no leading "v" here
-version="2.0.2-community"
+version="2.0.3-community"
 vv=v$version
 test_branch=test-$vv
 
@@ -134,15 +134,15 @@ VERSION=$version IMAGE_ORG=netobserv PIN_DIGEST=true make helm-update
 
 helm package helm/
 index_path=/path/to/netobserv.github.io/static/helm
-mkdir -p $index_path/new && mv netobserv-operator-2.0.2.tgz $index_path/new && cd $index_path
+mkdir -p $index_path/new && mv netobserv-operator-2.0.3.tgz $index_path/new && cd $index_path
 helm repo index --merge index.yaml new/ --url https://netobserv.io/static/helm/
 mv new/* . && rmdir new
 
 # Now, check there's nothing wrong in the generated files before commit (comparing last 2 versions)
 colordiff <(yq '.entries.netobserv-operator[1]' index.yaml) <(yq '.entries.netobserv-operator[0]' index.yaml)
 
-git add netobserv-operator-2.0.2.tgz index.yaml
-git commit -s -m "Publish helm 2.0.2-community"
+git add netobserv-operator-2.0.3.tgz index.yaml
+git commit -s -m "Publish helm 2.0.3-community"
 git push upstream HEAD:main
 ```
 

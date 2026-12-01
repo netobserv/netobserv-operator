@@ -28,11 +28,11 @@ spec:
         - --metrics-cert-key-file=/etc/tls/private/tls.key
         env:
           - name: RELATED_IMAGE_EBPF_AGENT
-            value: quay.io/netobserv/netobserv-ebpf-agent:v2.0.2-community
+            value: quay.io/netobserv/netobserv-ebpf-agent:v2.0.3-community
           - name: RELATED_IMAGE_FLOWLOGS_PIPELINE
-            value: quay.io/netobserv/flowlogs-pipeline:v2.0.2-community
+            value: quay.io/netobserv/flowlogs-pipeline:v2.0.3-community
           - name: RELATED_IMAGE_WEB_CONSOLE
-            value: quay.io/netobserv/network-observability-console-plugin:v2.0.2-community
+            value: quay.io/netobserv/network-observability-console-plugin:v2.0.3-community
           - name: NAMESPACE
             valueFrom:
               fieldRef:
