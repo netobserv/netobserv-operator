@@ -4,8 +4,14 @@ prereqs-helm: ## Check if prerequisites are met for running helm, and install mi
 	@which helm 2>/dev/null || (echo "Helm CLI not installed, please visit https://helm.sh/docs/intro/install/" && exit 1)
 
 .PHONY: helm-install-prereqs
-helm-install-prereqs: prereqs-helm ## Install pre-requisites to a running cluster, using Helm
-	cd helm && helm dependency update --skip-refresh ; cd ..
+helm-install-prereqs: YQ prereqs-helm ## Install pre-requisites to a running cluster, using Helm
+	test -f helm/charts/kube-prometheus-stack-$$($(YQ) '.dependencies[] | select(.name=="kube-prometheus-stack") | .version' helm/Chart.lock).tgz \
+	 && test -f helm/charts/loki-stack-$$($(YQ) '.dependencies[] | select(.name=="loki-stack") | .version' helm/Chart.lock).tgz \
+	 || ( \
+		helm repo add kube-prometheus-stack https://prometheus-community.github.io/helm-charts ;\
+		helm repo add loki-stack https://grafana.github.io/helm-charts ;\
+		helm dependency build helm/ \
+	)
 	helm repo add cert-manager https://charts.jetstack.io
 	helm upgrade --install cert-manager -n cert-manager --create-namespace cert-manager/cert-manager --set crds.enabled=true
 	helm upgrade --install trust-manager -n cert-manager oci://quay.io/jetstack/charts/trust-manager --wait
