@@ -37,17 +37,19 @@ A proxy observes a frontend leg and a backend leg. The frontend describes the re
 | Backend local socket | `SrcAddr`, `SrcPort` | `%bi`, `%bp` |
 | Application endpoint | `DstAddr`, `DstPort` | `%si`, `%sp` |
 
+The frontend destination and backend local socket belong to different connections. Their IP addresses can be equal, depending on the router deployment, but their ports identify different sockets. Correlation uses the backend local socket (`%bi:%bp`) and application endpoint (`%si:%sp`), rather than the frontend destination.
+
 The reported client is only as informative as the identity available to the proxy. If an upstream LB preserves the source address, PROXY protocol is unnecessary for that purpose. If it replaces the source address, a configured mechanism must carry the original identity; otherwise, the proxy reports the LB. The current HAProxy integration supports this propagation through explicitly configured PROXY protocol and does not infer client identity from X-Forwarded-For. Any future source must define how its client identity is obtained and trusted.
 
 #### One request is not one TCP connection
 
 For example, the flow `10.128.0.20:41000 → 10.129.0.30:8080` can carry several requests over a reused backend connection. Each request retains its own reported client and time interval. When different reported clients share that connection, the result can contain several clients.
 
-The console therefore returns observed client endpoints and request counts; it does not write a single “original client” onto the flow. Flow bytes and packets remain measurements of the backend connection, with no per-client byte allocation.
+The console therefore returns the client IP address and source port reported by the proxy for each request, grouped by IP/port pair with a request count for each pair. It does not write a single “original client” onto the flow. Flow bytes and packets remain measurements of the backend connection, with no per-client byte allocation.
 
 #### Metadata retained with each request
 
-The record discriminator is `_RecordType=proxyRequest`. `ProxyStartMs` and `ProxyEndMs` describe the request interval; `TimeReceived` records collection time. `ProxyInstance`, `ProxyProcess` and `ProxyRequestID` identify the emitting instance and request, supporting deduplication without treating a proxy-local counter as globally unique. In the HAProxy source, request identity scopes the counter to the router, process and request start time. `ProxySchemaVersion=1` identifies the current record contract.
+The record discriminator is `_RecordType=proxyRequest`. `ProxyStartMs` and `ProxyEndMs` describe the request interval; `TimeReceived` records collection time. `ProxyInstance`, `ProxyProcess` and `ProxyRequestID` identify the emitting instance and request, supporting deduplication without treating a proxy-local counter as globally unique. In the HAProxy source, `ProxyRequestID` is `<router-instance>/<process-id>/<request-counter>/<request-start-ms>`, constructed from `%H`, `%pid`, `%rt` and the parsed request start time in Unix milliseconds. For example, `router-abc/37/12/1793190860050`. A counter reset or reused process ID alone does not repeat the key; a collision requires all four components to repeat. This is a composite deduplication key, without a formal global uniqueness guarantee across restarts. `ProxySchemaVersion=1` identifies the current record contract.
 
 The versioned payload contains connection metadata. It excludes URLs, headers, cookies and bodies. Kubernetes enrichment adds resource context for the backend, application, reported client and frontend addresses when those addresses resolve in the cluster cache.
 
@@ -57,7 +59,7 @@ The versioned payload contains connection metadata. It excludes URLs, headers, c
 
 #### Collection and lookup are independent
 
-The source ingestion path validates incoming evidence and normalizes its endpoints, timing and identity. FLP enriches the addresses and writes a proxy record to Loki. This path bypasses flow conntrack, flow deduplication, flow metric generation and IPFIX export. Its stream uses `app=netobserv-proxy`; ordinary flow queries retain their existing stream selection. The current HAProxy receiver accepts UDP syslog; other transports would belong to their respective source integrations.
+The source ingestion path validates incoming evidence and normalizes its endpoints, timing and identity. The operator configures a separate FLP path from source ingestion through address enrichment to Loki. This configured path bypasses flow conntrack, flow deduplication, flow metric generation and IPFIX export; FLP itself does not hard-code that topology. Its stream uses `app=netobserv-proxy`; ordinary flow queries retain their existing stream selection. The current HAProxy receiver accepts UDP syslog; other transports would belong to their respective source integrations.
 
 No flow-to-request join or correlation cache runs in FLP. This avoids buffering flow exports while waiting for a request to finish and preserves the one-to-many relationships in the source data. It also means correlation is an investigation feature, rather than a promise of immediate attribution for active requests.
 
@@ -75,7 +77,7 @@ As an administrator, open **Observe → Network Traffic → Traffic flows** with
 
 In the **Flow information** drawer, the tabs are **Details → Raw → Related clients**. Select the last tab and click **Find related clients**. Each observed client endpoint appears in a compact card with its request count, first and last request timestamps, and router instances. Dates include milliseconds. Long endpoint and router names wrap within the panel, which uses the same spacing as the other drawer panels. Results appear before the coverage notice and the search start/end fields.
 
-The tab requires an eligible TCP flow with complete endpoints and timestamps, Loki and the correlation feature enabled, and a cluster-wide console context. User-defined networks remain unsupported. Empty UDN values such as `Udns: ["", ""]` represent no UDN scope and do not prevent the tab from appearing or add a UDN filter to the lookup.
+The tab requires an eligible TCP flow with complete endpoints and timestamps, Loki and the correlation feature enabled, and a cluster-wide console context. The initial implementation supports primary-network flows only. Different user-defined networks can reuse the same addresses; supporting those flows would require network identity in both the proxy records and the lookup.
 
 #### Request time and reception time serve different purposes
 
@@ -85,9 +87,11 @@ Correlation distinguishes the request interval from the time its record is recei
 
 *Figure 2. Request overlap determines relevance. A longer reception-time window makes delayed logs discoverable. The drawing is illustrative, not to scale.*
 
-Loki indexes proxy records by reception time. The lookup searches from flow start minus two seconds to flow end plus ten minutes, capped at the current time. Within that window it selects overlapping request intervals, allowing a two-second clock tolerance.
+The Loki entry timestamp comes from `TimeReceived`, the receiver’s collection time with second precision. It is not a stream label. The operator configures `app="netobserv-proxy"`, `_RecordType="proxyRequest"`, `SrcK8S_Namespace`, `DstK8S_Namespace` and `K8S_ClusterName` as stream labels, with dynamic values when populated. Configured static Loki labels also apply, with `app` overridden for proxy records. IP addresses, ports, request IDs and request timestamps remain JSON fields to avoid high stream cardinality.
 
-A lookup accepts a flow interval of up to 24 hours and returns at most 1,000 matching entries before request-ID deduplication. The UI exposes the searched interval, a pending window and a result-limit notice. Requests that remain active, arrive beyond the window or lose their logs can be absent. An empty result does not establish that no client used the connection.
+The lookup selects the proxy stream, parses its JSON and filters by backend tuple, cluster identity when supplied, and exact request overlap: `ProxyStartMs <= flowEndMs` and `ProxyEndMs >= flowStartMs`. No clock tolerance expands that overlap. The reception-time search starts at the beginning of the second containing the flow start, to account for `TimeReceived` precision, and ends at `min(now, flowEnd + 10 minutes)`. The rounding of the reception-time lower bound does not widen the request-overlap filter.
+
+A lookup accepts a flow interval of up to 24 hours and returns at most 1,000 matching entries before request-ID deduplication. The UI exposes the searched interval and a result-limit notice. Until ten minutes after the flow ends, it also warns that more records may arrive and asks the user to run the search again. The lookup has completed and does not refresh automatically. Closing that arrival window does not guarantee complete results. Requests that remain active, arrive beyond the window or lose their logs can be absent. An empty result does not establish that no client used the connection.
 
 <!-- pagebreak -->
 
@@ -235,7 +239,7 @@ This appendix describes the OpenShift HAProxy configuration that supplies correl
 
 #### A.1. Receiver and logging destination
 
-An enabled HAProxy source uses a UDP receiver whose default port is `10514`. The first configured source is exposed through the Service port named `proxy-0`; additional sources use distinct ports named `proxy-1`, `proxy-2`, etc. The receiver Service is `flowlogs-pipeline-proxy` for Service and Direct deployments, or `flowlogs-pipeline-transformer-proxy` for Kafka. In Kafka deployments, proxy records reach the transformer directly and bypass the broker.
+An enabled HAProxy source uses a UDP receiver whose default port is `10514`. The first configured source is exposed through the Service port named `proxy-0`; additional sources use distinct ports named `proxy-1`, `proxy-2`, etc. The receiver Service is `flowlogs-pipeline-proxy` for Service and Direct deployments, or `flowlogs-pipeline-transformer-proxy` for Kafka. In Kafka deployments, proxy records reach the transformer directly and bypass the broker. This is an initial implementation choice, rather than a requirement of correlation. Proxy records share transformer resources with ordinary flows; their volume follows HTTP request rate, including requests on reused connections. This path has not been capacity-tested at production scale. The UDP input has a bounded queue and drops excess records with a `queue_full` ingestion error. Loss can also occur before the queue. A future Kafka path could buffer bursts and replay successfully published records, while preserving collection-time semantics and pipeline isolation. It would still require enough transformer capacity for sustained traffic and would not recover losses on the initial UDP hop.
 
 The IngressController's `spec.logging.access.destination` selects `type: Syslog`. The OpenShift API defines this destination's port as UDP, so the logging block has no separate `protocol: UDP` setting. Its `address` contains the receiver Service's allocated ClusterIP rather than its DNS name. The destination must track any change to that allocated IP. [1]
 
@@ -271,7 +275,9 @@ HAProxy expands the placeholders for each completed HTTP request. The format ret
 | `request_time` | `%trg` | Request start time in UTC, to the second |
 | `request_time_local` | `%tr` | Request start timestamp supplying the millisecond component |
 | `duration_ms` | `%Ta` | Active HTTP request duration in milliseconds |
-| `instance`, `process`, `request_id` | `%H`, `%pid`, `%rt` | Router identity, process and request counter used to construct a scoped request ID |
+| `instance`, `process`, `request_id` | `%H`, `%pid`, `%rt` | Router identity, process and request counter; combined with the parsed request-start milliseconds to construct `ProxyRequestID` |
+
+All fields in the documented versioned payload are required by the current receiver. Backend tuple and request interval drive matching; the reported client endpoint identifies the returned client; router, process, counter and request-start time form the deduplication key. The frontend endpoint is retained context and is currently required by the parser, although it is not used for backend matching. The endpoint table alone is therefore not the complete input contract.
 
 The timestamps describe the request rather than connection acceptance. The receiver combines request-start time and active duration to obtain the interval used for correlation. Early logging through `logasap` is incompatible with this completed-request contract. The payload excludes request URLs, headers and bodies.
 
@@ -291,7 +297,7 @@ spec:
 
 This setting applies to an LB-to-router setup using PROXY protocol; it is not required for UDP access logging. The LB and router must agree on how application connections carry client identity. Access logs travel independently over syslog UDP.
 
-The reported client is the identity available to HAProxy. An upstream LB that replaces the source address requires an explicitly configured identity-propagation mechanism to expose the original client. Without that propagation, the reported endpoint can identify the LB. The correlation receiver does not infer the original identity from X-Forwarded-For.
+The reported client is the identity available to HAProxy. An upstream LB that replaces the source address requires an explicitly configured identity-propagation mechanism to expose the original client. Without that propagation, the reported endpoint can identify the LB. The correlation receiver does not infer the original identity from X-Forwarded-For. The current payload does not contain that header, and the parser rejects unknown JSON fields. A future extension would need a revised log contract, trusted-proxy rules and explicit selection/validation of header addresses. Header presence alone would not establish trust. Since X-Forwarded-For does not reliably provide the original source port, header-derived addresses would need to be represented separately from observed IP/port endpoints.
 
 #### A.4. Ownership and operational boundaries
 
@@ -299,7 +305,39 @@ The NetObserv operator configures the receiver, its Service port, ingress Networ
 
 Logging changes can cause a router rollout. Replacing an existing destination or format also affects its current log consumer; preserving another consumer may require a relay. UDP syslog provides neither delivery guarantees nor sender authentication, and lost datagrams are not retransmitted. The receiver's network access restrictions and existing Loki authentication settings have the boundaries described in Section 5.
 
-#### A.5. Interpreting correlation results
+#### A.5. Coexisting with another access-log consumer
+
+The IngressController API exposes one access-log destination and one
+`httpLogFormat`. Adding NetObserv as an independent second recipient is not
+supported. FLP does not re-forward the original access logs.
+
+An administrator-managed syslog relay, such as rsyslog or syslog-ng, can receive
+the router logs and forward copies to NetObserv and the existing consumer:
+
+```text
+HAProxy router -> syslog relay -> NetObserv proxy receiver -> Loki
+                              -> existing log consumer
+```
+
+The NetObserv operator does not deploy the relay. Configure the
+IngressController destination with the relay Service's allocated ClusterIP and
+UDP port, retaining the required HAProxy `httpLogFormat`. The relay must preserve
+the supported HAProxy syslog envelope and `netobserv-proxy-v1` JSON payload for
+NetObserv. A reusable rsyslog example is maintained in
+[FLP's HAProxy integration](https://github.com/netobserv/flowlogs-pipeline/tree/main/contrib/haproxy#forward-to-multiple-consumers).
+
+A relay solves fan-out, while format compatibility remains a separate concern.
+The existing consumer must accept the correlation log format, or the relay must
+transform that consumer's copy from fields actually emitted by HAProxy; omitted
+fields cannot be reconstructed. Allow router-to-relay and relay-to-receiver
+traffic. A relay in the operands namespace uses the existing same-namespace
+policy allowance. For a relay in another namespace, add a separate ingress
+NetworkPolicy selecting the FLP workload and allowing only that relay's pods on
+the configured UDP receiver port, and allow the corresponding egress if needed.
+Do not edit the operator-managed policy directly. This setup retains UDP's
+best-effort delivery semantics.
+
+#### A.6. Interpreting correlation results
 
 The lookup matches the backend connection tuple and the request intervals that overlap the selected flow record. A TCP connection can produce several flow records over its lifetime, so a late reset or close-only fragment can have no matching requests even when an earlier interval on the same socket carried application traffic.
 

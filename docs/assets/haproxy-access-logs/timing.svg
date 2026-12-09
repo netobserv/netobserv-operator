@@ -12,6 +12,6 @@
 <polygon points="1390,320 1372.8915050552991,328.26434514811336 1372.8915050552991,311.73565485188664" fill="#147D78"/>
 <text x="1410" y="320.06" font-family="Arial, sans-serif" font-size="27" font-weight="bold" fill="#147D78" text-anchor="start">Log received</text>
 <text x="1080" y="368.72" font-family="Arial, sans-serif" font-size="24" font-weight="normal" fill="#147D78" text-anchor="start">Request completes</text>
-<text x="130" y="424.5" font-family="Arial, sans-serif" font-size="25" font-weight="normal" fill="#536578" text-anchor="start">Flow start − 2 s</text>
+<text x="130" y="424.5" font-family="Arial, sans-serif" font-size="25" font-weight="normal" fill="#536578" text-anchor="start">Flow start (rounded down to second)</text>
 <text x="1000" y="424.5" font-family="Arial, sans-serif" font-size="25" font-weight="normal" fill="#536578" text-anchor="start">Flow end + 10 min (or now)</text>
 </svg>
