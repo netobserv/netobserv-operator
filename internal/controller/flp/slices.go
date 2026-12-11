@@ -13,8 +13,8 @@ import (
 
 func limitSlices(fc *flowslatest.FlowCollectorSpec, fcSlices []sliceslatest.FlowCollectorSlice) []*sliceslatest.FlowCollectorSlice {
 	var out []*sliceslatest.FlowCollectorSlice
-	maxPerNamespace := fc.Processor.SlicesConfig.MaxSlicesPerNamespace
-	perNamespace := make(map[string]int)
+	maxPerNamespace := fc.Processor.SlicesConfig.GetMaxSlicesPerNamespace()
+	perNamespace := make(map[string]int32)
 	for i := range fcSlices {
 		ns := fcSlices[i].Namespace
 		count := perNamespace[ns]

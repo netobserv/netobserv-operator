@@ -940,10 +940,9 @@ type SlicesConfig struct {
 	//+kubebuilder:validation:Required
 	Enable bool `json:"enable,omitempty"`
 
-	// `maxSlicesPerNamespace` allows administrators to cap the number of FlowCollectorSlice per namespace. Set to 0 for unbounded.
-	//+kubebuilder:default:=5
+	// `maxSlicesPerNamespace` allows administrators to cap the number of FlowCollectorSlice per namespace. Set to 0 for unbounded. Defaults to 5.
 	//+kubebuilder:validation:Minimum=0
-	MaxSlicesPerNamespace int `json:"maxSlicesPerNamespace,omitempty"`
+	MaxSlicesPerNamespace *int32 `json:"maxSlicesPerNamespace,omitempty"`
 
 	// `collectionMode` determines how the FlowCollectorSlice custom resources impacts the flow collection process:<br>
 	// - When set to `AlwaysCollect`, all flows are collected regardless of the presence of FlowCollectorSlice.<br>

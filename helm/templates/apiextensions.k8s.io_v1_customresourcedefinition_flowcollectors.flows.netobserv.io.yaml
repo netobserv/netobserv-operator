@@ -6214,8 +6214,8 @@ spec:
                           description: '`enable` determines if the FlowCollectorSlice feature is enabled. If not, all resources of kind FlowCollectorSlice are simply ignored.'
                           type: boolean
                         maxSlicesPerNamespace:
-                          default: 5
-                          description: '`maxSlicesPerNamespace` allows administrators to cap the number of FlowCollectorSlice per namespace. Set to 0 for unbounded.'
+                          description: '`maxSlicesPerNamespace` allows administrators to cap the number of FlowCollectorSlice per namespace. Set to 0 for unbounded. Defaults to 5.'
+                          format: int32
                           minimum: 0
                           type: integer
                         namespacesAllowList:

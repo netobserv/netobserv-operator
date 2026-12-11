@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 
 	flowslatest "github.com/netobserv/netobserv-operator/api/flowcollector/v1beta2"
 	sliceslatest "github.com/netobserv/netobserv-operator/api/flowcollectorslice/v1alpha1"
@@ -268,7 +269,7 @@ func TestSlicesLimit(t *testing.T) {
 	fc := getConfig()
 	fc.Processor.SlicesConfig = &flowslatest.SlicesConfig{
 		Enable:                true,
-		MaxSlicesPerNamespace: 2,
+		MaxSlicesPerNamespace: ptr.To(int32(2)),
 		CollectionMode:        flowslatest.CollectionAlwaysCollect,
 	}
 	allSlices := []sliceslatest.FlowCollectorSlice{

@@ -10,6 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	flowslatest "github.com/netobserv/netobserv-operator/api/flowcollector/v1beta2"
@@ -65,7 +66,7 @@ func ControllerSlicesSpecs(ctxGetter test.ContextGetter) {
 					Processor: flowslatest.FlowCollectorFLP{
 						SlicesConfig: &flowslatest.SlicesConfig{
 							Enable:                true,
-							MaxSlicesPerNamespace: 2,
+							MaxSlicesPerNamespace: ptr.To(int32(2)),
 							CollectionMode:        flowslatest.CollectionAllowList,
 						},
 					},
@@ -128,7 +129,7 @@ func ControllerSlicesSpecs(ctxGetter test.ContextGetter) {
 
 		It("Should accept the third slice when the administrator raises the cap", func() {
 			test.UpdateCR(ctx, k8sClient, crKey, func(fc *flowslatest.FlowCollector) {
-				fc.Spec.Processor.SlicesConfig.MaxSlicesPerNamespace = 3
+				fc.Spec.Processor.SlicesConfig.MaxSlicesPerNamespace = ptr.To(int32(3))
 			})
 
 			By("Expecting the third slice to be accepted and its failure condition cleared")

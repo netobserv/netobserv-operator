@@ -5787,9 +5787,9 @@ configuration, which is why this feature requires collaborating tenants and must
         <td><b>maxSlicesPerNamespace</b></td>
         <td>integer</td>
         <td>
-          `maxSlicesPerNamespace` allows administrators to cap the number of FlowCollectorSlice per namespace. Set to 0 for unbounded.<br/>
+          `maxSlicesPerNamespace` allows administrators to cap the number of FlowCollectorSlice per namespace. Set to 0 for unbounded. Defaults to 5.<br/>
           <br/>
-            <i>Default</i>: 5<br/>
+            <i>Format</i>: int32<br/>
             <i>Minimum</i>: 0<br/>
         </td>
         <td>false</td>

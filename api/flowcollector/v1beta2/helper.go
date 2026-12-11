@@ -313,3 +313,10 @@ func IsEnvEnabled(vars map[string]string, key string) bool {
 	b, err := strconv.ParseBool(env)
 	return err == nil && b
 }
+
+func (spec *SlicesConfig) GetMaxSlicesPerNamespace() int32 {
+	if spec != nil && spec.MaxSlicesPerNamespace != nil {
+		return *spec.MaxSlicesPerNamespace
+	}
+	return 5
+}
