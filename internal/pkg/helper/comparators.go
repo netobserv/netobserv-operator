@@ -39,6 +39,7 @@ func DaemonSetChanged(current, desired *appsv1.DaemonSet) ReconcileAction {
 	if !IsSubSet(current.ObjectMeta.Labels, desired.ObjectMeta.Labels) ||
 		!deepDerivative(dSpec.Selector, cSpec.Selector) ||
 		!deepDerivative(dSpec.Template, cSpec.Template) ||
+		!deepDerivative(dSpec.UpdateStrategy, cSpec.UpdateStrategy) ||
 		assignationChanged(&cSpec.Template, &dSpec.Template, nil) {
 		return ActionUpdate
 	}
