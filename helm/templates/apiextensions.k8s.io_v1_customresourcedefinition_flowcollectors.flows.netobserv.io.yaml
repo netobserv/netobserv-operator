@@ -6193,7 +6193,11 @@ spec:
                         - tlsType
                       type: object
                     slicesConfig:
-                      description: Global configuration managing FlowCollectorSlices custom resources.
+                      description: |-
+                        Global configuration managing FlowCollectorSlices custom resources, for collaborating tenants.
+                        When enabled, a FlowCollectorSlice gives more autonomy to tenants, allowing them to enable per-namespace flow collection,
+                        override tail sampling, and create their own subnet labels. Note that the subnet labels of all tenants are merged in a single
+                        configuration, which is why this feature requires collaborating tenants and must not be used for strictly isolated tenants.
                       properties:
                         collectionMode:
                           default: AlwaysCollect
@@ -6209,6 +6213,11 @@ spec:
                           default: false
                           description: '`enable` determines if the FlowCollectorSlice feature is enabled. If not, all resources of kind FlowCollectorSlice are simply ignored.'
                           type: boolean
+                        maxSlicesPerNamespace:
+                          description: '`maxSlicesPerNamespace` allows administrators to cap the number of FlowCollectorSlice per namespace. Set to 0 for unbounded. Defaults to 5.'
+                          format: int32
+                          minimum: 0
+                          type: integer
                         namespacesAllowList:
                           description: |-
                             `namespacesAllowList` is a list of namespaces for which flows are always collected, regardless of the presence of FlowCollectorSlice in those namespaces.

@@ -470,6 +470,8 @@ spec:
             displayName: Collection mode
           - path: processor.slicesConfig.enable
             displayName: Enable
+          - path: processor.slicesConfig.maxSlicesPerNamespace
+            displayName: Max slices per namespace
           - path: processor.slicesConfig.namespacesAllowList
             displayName: Namespaces allow list
           - path: processor.subnetLabels

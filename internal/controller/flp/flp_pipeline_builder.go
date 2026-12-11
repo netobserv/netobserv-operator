@@ -35,7 +35,7 @@ type PipelineBuilder struct {
 	operandsNamespace string
 	desired           *flowslatest.FlowCollectorSpec
 	flowMetrics       *metricslatest.FlowMetricList
-	fcSlices          []sliceslatest.FlowCollectorSlice
+	fcSlices          []*sliceslatest.FlowCollectorSlice
 	detectedSubnets   []flowslatest.SubnetLabel
 	volumes           *volumes.Builder
 	loki              *helper.LokiConfig
@@ -46,7 +46,7 @@ func createPipeline(
 	desired *flowslatest.FlowCollectorSpec,
 	operandsNamespace string,
 	flowMetrics *metricslatest.FlowMetricList,
-	fcSlices []sliceslatest.FlowCollectorSlice,
+	fcSlices []*sliceslatest.FlowCollectorSlice,
 	detectedSubnets []flowslatest.SubnetLabel,
 	loki *helper.LokiConfig,
 	clusterID string,
