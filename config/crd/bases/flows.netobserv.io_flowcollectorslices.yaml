@@ -17,8 +17,10 @@ spec:
   - name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: FlowCollectorSlice is the API allowing to decentralize some of
-          the FlowCollector configuration per namespace tenant.
+        description: |-
+          FlowCollectorSlice is the API allowing to decentralize some of the FlowCollector configuration per namespace tenant.
+          Note that the subnet labels of all tenants are merged in a single configuration, which is why this feature requires
+          collaborating tenants and must not be used for strictly isolated tenants.
         properties:
           apiVersion:
             description: |-
@@ -62,6 +64,7 @@ spec:
                       description: List of CIDRs, such as `["1.2.3.4/32"]`.
                       items:
                         type: string
+                      maxItems: 8
                       type: array
                     name:
                       description: |-
@@ -72,6 +75,7 @@ spec:
                   - cidrs
                   - name
                   type: object
+                maxItems: 16
                 type: array
             type: object
           status:

@@ -755,7 +755,10 @@ type FlowCollectorFLP struct {
 	// but with a lesser improvement in performance.
 	Filters []FLPFilterSet `json:"filters"`
 
-	// Global configuration managing FlowCollectorSlices custom resources.
+	// Global configuration managing FlowCollectorSlices custom resources, for collaborating tenants.
+	// When enabled, a FlowCollectorSlice gives more autonomy to tenants, allowing them to enable per-namespace flow collection,
+	// override tail sampling, and create their own subnet labels. Note that the subnet labels of all tenants are merged in a single
+	// configuration, which is why this feature requires collaborating tenants and must not be used for strictly isolated tenants.
 	//+optional
 	SlicesConfig *SlicesConfig `json:"slicesConfig,omitempty"`
 
@@ -936,6 +939,11 @@ type SlicesConfig struct {
 	//+kubebuilder:default:=false
 	//+kubebuilder:validation:Required
 	Enable bool `json:"enable,omitempty"`
+
+	// `maxSlicesPerNamespace` allows administrators to cap the number of FlowCollectorSlice per namespace. Set to 0 for unbounded.
+	//+kubebuilder:default:=5
+	//+kubebuilder:validation:Minimum=0
+	MaxSlicesPerNamespace int `json:"maxSlicesPerNamespace,omitempty"`
 
 	// `collectionMode` determines how the FlowCollectorSlice custom resources impacts the flow collection process:<br>
 	// - When set to `AlwaysCollect`, all flows are collected regardless of the presence of FlowCollectorSlice.<br>
