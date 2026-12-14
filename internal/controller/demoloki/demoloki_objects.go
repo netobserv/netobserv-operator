@@ -125,7 +125,8 @@ func (b *builder) podTemplate(name, cmDigest string) *corev1.PodTemplateSpec {
 				VolumeMounts:    b.volumes.AppendMounts(volumeMounts),
 				SecurityContext: helper.ContainerDefaultSecurityContext(),
 			}},
-			Volumes: b.volumes.AppendVolumes(volumes),
+			Volumes:           b.volumes.AppendVolumes(volumes),
+			PriorityClassName: helper.PriorityClassName(b.info.Vendor, nil),
 		},
 	}
 }

@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	flowslatest "github.com/netobserv/netobserv-operator/api/flowcollector/v1beta2"
+	"github.com/netobserv/netobserv-operator/internal/controller/constants"
 	"github.com/stretchr/testify/assert"
 	v1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -159,4 +161,20 @@ func TestCRDDefault(t *testing.T) {
 func TestPrometheusMetricName(t *testing.T) {
 	name := PrometheusMetricName("a-metric-name:unit")
 	assert.Equal(t, "a_metric_name:unit", name)
+}
+
+func TestPriorityClassName(t *testing.T) {
+	// Nothing configured: OpenShift requires a "system-*" or the "openshift-user-critical" priority
+	// class for platform components; that class doesn't exist on other distributions, so nothing is
+	// set there.
+	assert.Equal(t, "openshift-user-critical", PriorityClassName(constants.VendorOpenShift, nil))
+	assert.Equal(t, "openshift-user-critical", PriorityClassName(constants.VendorOpenShiftDownstream, nil))
+	assert.Equal(t, "", PriorityClassName("", nil))
+	assert.Equal(t, "openshift-user-critical", PriorityClassName(constants.VendorOpenShift, &flowslatest.SchedulingConfig{}))
+	assert.Equal(t, "", PriorityClassName("", &flowslatest.SchedulingConfig{}))
+
+	// Configured value always takes precedence
+	configured := flowslatest.SchedulingConfig{PriorityClassName: "system-cluster-critical"}
+	assert.Equal(t, "system-cluster-critical", PriorityClassName(constants.VendorOpenShift, &configured))
+	assert.Equal(t, "system-cluster-critical", PriorityClassName("", &configured))
 }

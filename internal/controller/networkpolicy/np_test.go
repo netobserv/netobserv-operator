@@ -114,8 +114,8 @@ func TestNpBuilder(t *testing.T) {
 					MatchLabels: map[string]string{"kubernetes.io/metadata.name": "kube-system"},
 				}},
 			}, Ports: []networkingv1.NetworkPolicyPort{
-				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromString("dns"))},
-				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromString("dns-tcp"))},
+				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromInt32(53))},
+				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromInt32(53))},
 			},
 		},
 		{
@@ -168,8 +168,8 @@ func TestNpBuilder(t *testing.T) {
 					MatchLabels: map[string]string{"kubernetes.io/metadata.name": "kube-system"},
 				}},
 			}, Ports: []networkingv1.NetworkPolicyPort{
-				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromString("dns"))},
-				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromString("dns-tcp"))},
+				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromInt32(53))},
+				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromInt32(53))},
 			},
 		},
 		{
@@ -264,8 +264,8 @@ func TestNpBuilderKindnet(t *testing.T) {
 					MatchLabels: map[string]string{"kubernetes.io/metadata.name": "kube-system"},
 				}},
 			}, Ports: []networkingv1.NetworkPolicyPort{
-				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromString("dns"))},
-				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromString("dns-tcp"))},
+				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromInt32(53))},
+				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromInt32(53))},
 			},
 		},
 		{To: []networkingv1.NetworkPolicyPeer{
@@ -316,8 +316,8 @@ func TestNpBuilderKindnet(t *testing.T) {
 					MatchLabels: map[string]string{"kubernetes.io/metadata.name": "kube-system"},
 				}},
 			}, Ports: []networkingv1.NetworkPolicyPort{
-				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromString("dns"))},
-				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromString("dns-tcp"))},
+				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromInt32(53))},
+				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromInt32(53))},
 			},
 		},
 		{To: []networkingv1.NetworkPolicyPeer{

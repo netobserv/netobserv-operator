@@ -222,22 +222,27 @@ func AllowHostNetworkFlows(clusterInfo *cluster.Info, vendor constants.Vendor, s
 
 func AllowDNS(vendor constants.Vendor) networkingv1.NetworkPolicyEgressRule {
 	var peer networkingv1.NetworkPolicyPeer
+	// Numeric ports are used rather than named ports ("dns" / "dns-tcp"), as named ports are not
+	// supported by all CNIs and are flagged by the OpenShift conformance suite.
+	var port int32
 	switch vendor {
 	case constants.VendorOpenShift, constants.VendorOpenShiftDownstream:
 		peer = PeerInNamespace(constants.OpenShiftDNSNamespace)
+		port = constants.OpenShiftDNSPort
 	default:
 		peer = PeerInNamespace(constants.KubeSystemNamespace)
+		port = constants.DNSPort
 	}
 	return networkingv1.NetworkPolicyEgressRule{
 		To: []networkingv1.NetworkPolicyPeer{peer},
 		Ports: []networkingv1.NetworkPolicyPort{
 			{
 				Protocol: ptr.To(corev1.ProtocolUDP),
-				Port:     ptr.To(intstr.FromString("dns")),
+				Port:     ptr.To(intstr.FromInt32(port)),
 			},
 			{
 				Protocol: ptr.To(corev1.ProtocolTCP),
-				Port:     ptr.To(intstr.FromString("dns-tcp")),
+				Port:     ptr.To(intstr.FromInt32(port)),
 			},
 		},
 	}

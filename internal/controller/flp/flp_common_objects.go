@@ -102,6 +102,7 @@ func podTemplate(
 	netType flowNetworkType,
 	annotations map[string]string,
 	isOpenShift bool,
+	vendor constants.Vendor,
 	tlsConfig *tls.Config,
 ) corev1.PodTemplateSpec {
 	advancedConfig := helper.GetAdvancedProcessorConfig(desired)
@@ -245,7 +246,7 @@ func podTemplate(
 			NodeSelector:       advancedConfig.Scheduling.NodeSelector,
 			Tolerations:        advancedConfig.Scheduling.Tolerations,
 			Affinity:           advancedConfig.Scheduling.Affinity,
-			PriorityClassName:  advancedConfig.Scheduling.PriorityClassName,
+			PriorityClassName:  helper.PriorityClassName(vendor, advancedConfig.Scheduling),
 		},
 	}
 }

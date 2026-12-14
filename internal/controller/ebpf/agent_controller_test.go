@@ -127,7 +127,7 @@ func TestDaemonSetChanged(t *testing.T) {
 	desired.Spec.UpdateStrategy = appsv1.DaemonSetUpdateStrategy{
 		Type: appsv1.RollingUpdateDaemonSetStrategyType,
 		RollingUpdate: &appsv1.RollingUpdateDaemonSet{
-			MaxUnavailable: ptr.To(intstr.FromString("25%")),
+			MaxUnavailable: ptr.To(intstr.FromString("33%")),
 		},
 	}
 	action = helper.DaemonSetChanged(&current, &desired)
@@ -138,7 +138,7 @@ func TestDaemonSetChanged(t *testing.T) {
 	current.Spec.UpdateStrategy = appsv1.DaemonSetUpdateStrategy{
 		Type: appsv1.RollingUpdateDaemonSetStrategyType,
 		RollingUpdate: &appsv1.RollingUpdateDaemonSet{
-			MaxUnavailable: ptr.To(intstr.FromString("25%")),
+			MaxUnavailable: ptr.To(intstr.FromString("33%")),
 			MaxSurge:       ptr.To(intstr.FromInt32(0)),
 		},
 	}

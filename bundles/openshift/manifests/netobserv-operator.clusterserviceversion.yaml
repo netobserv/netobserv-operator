@@ -1110,6 +1110,7 @@ spec:
                 - mountPath: /etc/tls/private
                   name: manager-metric-tls
                   readOnly: true
+              priorityClassName: openshift-user-critical
               securityContext:
                 runAsNonRoot: true
               serviceAccountName: netobserv-controller-manager

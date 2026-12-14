@@ -8,6 +8,12 @@
   value:
     openshift.io/required-scc: restricted-v2
 
+# OpenShift requires platform components to use a "system-*" or the "openshift-user-critical"
+# priority class. That class doesn't exist on vanilla Kubernetes, hence this OpenShift-only patch.
+- op: add
+  path: "/spec/template/spec/priorityClassName"
+  value: openshift-user-critical
+
 - op: add
   path: "/spec/template/spec/containers/0/env/-"
   value:

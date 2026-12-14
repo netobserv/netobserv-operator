@@ -5,6 +5,7 @@ import (
 
 	"github.com/netobserv/flowlogs-pipeline/pkg/api"
 	flowslatest "github.com/netobserv/netobserv-operator/api/flowcollector/v1beta2"
+	"github.com/netobserv/netobserv-operator/internal/controller/constants"
 	"github.com/netobserv/netobserv-operator/internal/pkg/manager"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/utils/ptr"
@@ -260,6 +261,21 @@ func GetAdvancedPluginConfig(specConfig *flowslatest.AdvancedPluginConfig) flows
 	}
 
 	return cfg
+}
+
+// PriorityClassName returns the priority class to set on the pods that we deploy: the one configured
+// in spec.*.advanced.scheduling.priorityClassName if any, else a vendor-dependent default.
+// On OpenShift, platform components are required to run with a "system-*" or the
+// "openshift-user-critical" priority class; on other vendors there's no such class, so it is left unset.
+func PriorityClassName(vendor constants.Vendor, scheduling *flowslatest.SchedulingConfig) string {
+	if scheduling != nil && len(scheduling.PriorityClassName) > 0 {
+		return scheduling.PriorityClassName
+	}
+	switch vendor {
+	case constants.VendorOpenShift, constants.VendorOpenShiftDownstream:
+		return constants.OpenShiftUserCriticalPriorityClass
+	}
+	return ""
 }
 
 func GetOperandsNamespace(fc *flowslatest.FlowCollectorSpec, mgrConfig *manager.Config) string {
