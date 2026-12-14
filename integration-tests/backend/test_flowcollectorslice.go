@@ -1,14 +1,21 @@
 package e2etests
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	filePath "path/filepath"
 
 	g "github.com/onsi/ginkgo/v2"
 	o "github.com/onsi/gomega"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/wait"
 	e2eoutput "k8s.io/kubernetes/test/e2e/framework/pod/output"
 )
 
@@ -241,5 +248,128 @@ var _ = g.Describe("[sig-netobserv] Network_Observability", func() {
 		flowRecords, err = lokilabels.GetMonolithicLokiFlowLogs(flow.MonolithicLokiURL, startTime)
 		o.Expect(err).NotTo(o.HaveOccurred())
 		o.Expect(len(flowRecords)).Should(o.BeNumerically(">", 0), "expected number of flows between test namespaces > 0")
+	})
+
+	g.It("Verify capped FlowCollectorSlices are reflected in dynamic FLP config [Serial]", func() {
+		ctx := context.Background()
+		hasSchemaField := func(crdName string, path []string) bool {
+			crd, err := getDynamicResource("crd", crdName, "")
+			if err != nil {
+				return false
+			}
+			versions, found, err := unstructured.NestedSlice(crd.Object, "spec", "versions")
+			if err != nil || !found {
+				return false
+			}
+			for _, rawVersion := range versions {
+				version, ok := rawVersion.(map[string]interface{})
+				if !ok || version["served"] != true {
+					continue
+				}
+				schema, found, err := unstructured.NestedMap(version, "schema", "openAPIV3Schema")
+				if err != nil || !found {
+					continue
+				}
+				field, found, err := unstructured.NestedFieldNoCopy(schema, path...)
+				if err == nil && found {
+					if _, ok := field.(map[string]interface{}); ok {
+						return true
+					}
+				}
+			}
+			return false
+		}
+		if !hasSchemaField("flowcollectors.flows.netobserv.io",
+			[]string{"properties", "spec", "properties", "processor", "properties", "slicesConfig", "properties", "maxSlicesPerNamespace"}) {
+			g.Skip("deployed FlowCollector CRD does not include maxSlicesPerNamespace")
+		}
+
+		otherNamespace := "slice-cap-tenant-" + getRandomString()
+		o.Expect(createNamespace(otherNamespace)).ToNot(o.HaveOccurred())
+		defer deleteNamespace(otherNamespace)
+
+		sliceGVR, err := resolveGVR("flowcollectorslice")
+		o.Expect(err).ToNot(o.HaveOccurred())
+		flowCollectorGVR, err := resolveGVR("flowcollector")
+		o.Expect(err).ToNot(o.HaveOccurred())
+
+		createSlice := func(ns, name, label, cidr string) error {
+			obj := &unstructured.Unstructured{Object: map[string]interface{}{
+				"apiVersion": "flows.netobserv.io/v1alpha1",
+				"kind":       "FlowCollectorSlice",
+				"metadata":   map[string]interface{}{"name": name, "namespace": ns},
+				"spec": map[string]interface{}{"subnetLabels": []interface{}{
+					map[string]interface{}{"name": label, "cidrs": []interface{}{cidr}},
+				}},
+			}}
+			_, err := k8sDynClient.Resource(sliceGVR).Namespace(ns).Create(ctx, obj, metav1.CreateOptions{})
+			return err
+		}
+		patchCap := func(maxSlices int) error {
+			patch, err := json.Marshal(map[string]interface{}{"spec": map[string]interface{}{
+				"processor": map[string]interface{}{"slicesConfig": map[string]interface{}{"maxSlicesPerNamespace": maxSlices}},
+			}})
+			if err != nil {
+				return err
+			}
+			_, err = k8sDynClient.Resource(flowCollectorGVR).Patch(ctx, "cluster", types.MergePatchType, patch, metav1.PatchOptions{})
+			return err
+		}
+		waitForDynamicConfig := func(required, absent []string) {
+			err := wait.PollUntilContextTimeout(ctx, 5*time.Second, 180*time.Second, true, func(ctx context.Context) (bool, error) {
+				cm, err := k8sDynClient.Resource(gvrMap["cm"]).Namespace(namespace).Get(ctx, "flowlogs-pipeline-config-dynamic", metav1.GetOptions{})
+				if apierrors.IsNotFound(err) {
+					return false, nil
+				}
+				if err != nil {
+					return false, err
+				}
+				config, found, err := unstructured.NestedString(cm.Object, "data", "config.yaml")
+				if err != nil || !found {
+					return false, err
+				}
+				for _, value := range required {
+					if !strings.Contains(config, value) {
+						return false, nil
+					}
+				}
+				for _, value := range absent {
+					if strings.Contains(config, value) {
+						return false, nil
+					}
+				}
+				return true, nil
+			})
+			o.Expect(err).ToNot(o.HaveOccurred(), "dynamic FLP config did not converge; required=%v absent=%v", required, absent)
+		}
+
+		g.By("Creating three slices in one namespace and one in another")
+		for i := 1; i <= 3; i++ {
+			err = createSlice(namespace, fmt.Sprintf("cap-slice-%02d", i), fmt.Sprintf("cap-label-%02d", i), fmt.Sprintf("192.0.2.%d/32", i))
+			o.Expect(err).ToNot(o.HaveOccurred())
+		}
+		err = createSlice(otherNamespace, "tenant-b-slice", "tenant-b-label", "198.51.100.1/32")
+		o.Expect(err).ToNot(o.HaveOccurred())
+
+		flow := Flowcollector{
+			Namespace:      namespace,
+			LokiEnable:     "false",
+			CollectionMode: "AllowList",
+			SlicesEnable:   "true",
+			Template:       flowFixturePath,
+		}
+		defer func() { _ = flow.DeleteFlowcollector() }()
+		flow.CreateFlowcollector()
+
+		g.By("Checking the generated config excludes the slice over the cap but includes the other namespace")
+		o.Expect(patchCap(2)).ToNot(o.HaveOccurred())
+		waitForDynamicConfig(
+			[]string{"cap-label-01", "cap-label-02", "tenant-b-label"},
+			[]string{"cap-label-03"},
+		)
+
+		g.By("Checking the generated config includes the slice after raising the cap")
+		o.Expect(patchCap(3)).ToNot(o.HaveOccurred())
+		waitForDynamicConfig([]string{"cap-label-01", "cap-label-02", "cap-label-03", "tenant-b-label"}, nil)
 	})
 })
