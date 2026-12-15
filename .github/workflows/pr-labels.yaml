@@ -1,17 +1,44 @@
 name: Pull request labels
 on:
-  pull_request_target:
-    types: [opened]
+  workflow_run:
+    workflows: ["pull request checks"]
+    types: [requested]
+
+permissions:
+  pull-requests: write
 
 jobs:
   pr-labels:
-    if: ${{ github.event.pull_request.user.login == 'red-hat-konflux[bot]' }}
-    permissions:
-      pull-requests: write
     runs-on: ubuntu-latest
+    name: Manage PR labels
     steps:
-    - run: gh pr edit "$NUMBER" --add-label "dependencies"
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        GH_REPO: ${{ github.repository }}
-        NUMBER: ${{ github.event.pull_request.number }}
+      - name: Check/update automatic PR labels
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          AUTHOR: ${{ github.event.workflow_run.head_repository.owner.login }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          pr_json=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f "head=$AUTHOR:$BRANCH")
+          len=$(echo ${pr_json} | jq '. | length')
+          if [[ "$len" != "1" ]]; then
+            echo "Could not get a unique PR, aborting"
+            exit 1
+          fi
+          pr_id=$(echo ${pr_json} | jq '.[0].number')
+          if [[ "$pr_id" == "" ]]; then
+            echo "Could not get the PR id, aborting"
+            exit 1
+          fi
+
+          # Remove "ok-to-test" on PR being updated
+          gh pr edit "$pr_id" --remove-label "ok-to-test"
+
+          # Check whether to set or remove "integration-tests"
+          is_tests_only=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$pr_id/files" \
+            | jq -s 'flatten | map(.filename | startswith("integration-tests/backend/")) | all')
+          if [[ "$is_tests_only" == "true" ]]; then
+            gh pr edit "$pr_id" --add-label "integration-tests"
+          else
+            gh pr edit "$pr_id" --remove-label "integration-tests"
+          fi
