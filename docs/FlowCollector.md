@@ -4136,7 +4136,10 @@ For more information, see https://kubernetes.io/docs/concepts/configuration/mana
         <td><b><a href="#flowcollectorspecprocessorslicesconfig">slicesConfig</a></b></td>
         <td>object</td>
         <td>
-          Global configuration managing FlowCollectorSlices custom resources.<br/>
+          Global configuration managing FlowCollectorSlices custom resources, for collaborating tenants.
+When enabled, a FlowCollectorSlice gives more autonomy to tenants, allowing them to enable per-namespace flow collection,
+override tail sampling, and create their own subnet labels. Note that the subnet labels of all tenants are merged in a single
+configuration, which is why this feature requires collaborating tenants and must not be used for strictly isolated tenants.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -5730,7 +5733,10 @@ If the namespace is different, the config map or the secret is copied so that it
 
 
 
-Global configuration managing FlowCollectorSlices custom resources.
+Global configuration managing FlowCollectorSlices custom resources, for collaborating tenants.
+When enabled, a FlowCollectorSlice gives more autonomy to tenants, allowing them to enable per-namespace flow collection,
+override tail sampling, and create their own subnet labels. Note that the subnet labels of all tenants are merged in a single
+configuration, which is why this feature requires collaborating tenants and must not be used for strictly isolated tenants.
 
 <table>
     <thead>
@@ -5760,6 +5766,16 @@ Global configuration managing FlowCollectorSlices custom resources.
           <br/>
             <i>Enum</i>: AlwaysCollect, AllowList<br/>
             <i>Default</i>: AlwaysCollect<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>maxSlicesPerNamespace</b></td>
+        <td>integer</td>
+        <td>
+          `maxSlicesPerNamespace` allows administrators to cap the number of FlowCollectorSlice per namespace. Set to 0 for unbounded. Defaults to 5.<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Minimum</i>: 0<br/>
         </td>
         <td>false</td>
       </tr><tr>

@@ -11,7 +11,27 @@ import (
 	"github.com/netobserv/netobserv-operator/internal/controller/flp/slicesstatus"
 )
 
-func slicesToFilters(fc *flowslatest.FlowCollectorSpec, fcSlices []sliceslatest.FlowCollectorSlice) []api.TransformFilterRule {
+func limitSlices(fc *flowslatest.FlowCollectorSpec, fcSlices []sliceslatest.FlowCollectorSlice) []*sliceslatest.FlowCollectorSlice {
+	var out []*sliceslatest.FlowCollectorSlice
+	maxPerNamespace := fc.Processor.SlicesConfig.GetMaxSlicesPerNamespace()
+	perNamespace := make(map[string]int32)
+	for i := range fcSlices {
+		ns := fcSlices[i].Namespace
+		count := perNamespace[ns]
+		if maxPerNamespace == 0 || count < maxPerNamespace {
+			out = append(out, &fcSlices[i])
+		} else {
+			slicesstatus.SetFailure(
+				&fcSlices[i],
+				fmt.Sprintf("Slice ignored: maximum number of slices per namespace is reached (max=%d)", maxPerNamespace),
+			)
+		}
+		perNamespace[ns] = count + 1
+	}
+	return out
+}
+
+func slicesToFilters(fc *flowslatest.FlowCollectorSpec, fcSlices []*sliceslatest.FlowCollectorSlice) []api.TransformFilterRule {
 	if !fc.IsSliceEnabled() {
 		return nil
 	}
@@ -55,7 +75,7 @@ func slicesToFilters(fc *flowslatest.FlowCollectorSpec, fcSlices []sliceslatest.
 	return rules
 }
 
-func slicesToFCSubnetLabels(fcSlices []sliceslatest.FlowCollectorSlice, configuredCIDRs []*net.IPNet) []flowslatest.SubnetLabel {
+func slicesToFCSubnetLabels(fcSlices []*sliceslatest.FlowCollectorSlice, configuredCIDRs []*net.IPNet) []flowslatest.SubnetLabel {
 	// In order to report any overlap warning with higher priority config, store the existing CIDRs in a temporary structure
 	type cidrsPerOwner struct {
 		cidrs []*net.IPNet
@@ -73,7 +93,7 @@ func slicesToFCSubnetLabels(fcSlices []sliceslatest.FlowCollectorSlice, configur
 				// Check for parse error
 				if _, cidr, err := net.ParseCIDR(strCIDR); err != nil {
 					hasError = true
-					slicesstatus.SetFailure(&fcSlices[i], fmt.Sprintf("Wrong CIDR for subnet label '%s': %v", sl.Name, err))
+					slicesstatus.SetFailure(fcSlices[i], fmt.Sprintf("Wrong CIDR for subnet label '%s': %v", sl.Name, err))
 				} else {
 					var skip bool
 					// Check for overlap with higher priority CIDRs
@@ -85,17 +105,17 @@ func slicesToFCSubnetLabels(fcSlices []sliceslatest.FlowCollectorSlice, configur
 								if thisMaskSize >= otherMaskSize {
 									// E.g: admin defined 10.100.0.0/16 and slice defined 10.100.10.0/24
 									// => fully included, warn and skip adding for FLP
-									slicesstatus.AddSubnetWarning(&fcSlices[i], fmt.Sprintf("CIDR for '%s' (%v) is fully overlapped by config (%s: %v) and will be ignored", sl.Name, cidr, otherOwner.owner, other))
+									slicesstatus.AddSubnetWarning(fcSlices[i], fmt.Sprintf("CIDR for '%s' (%v) is fully overlapped by config (%s: %v) and will be ignored", sl.Name, cidr, otherOwner.owner, other))
 									skip = true
 								} else {
 									// E.g: admin defined 10.100.0.0/17 and slice defined 10.100.0.0/16
 									// => slice includes admin config, warn but add to FLP
-									slicesstatus.AddSubnetWarning(&fcSlices[i], fmt.Sprintf("CIDR for '%s' (%v) overlaps with config (%s: %v)", sl.Name, cidr, otherOwner.owner, other))
+									slicesstatus.AddSubnetWarning(fcSlices[i], fmt.Sprintf("CIDR for '%s' (%v) overlaps with config (%s: %v)", sl.Name, cidr, otherOwner.owner, other))
 								}
 							} else if cidr.Contains(other.IP) {
 								// E.g: admin defined 10.100.10.0/24 and slice defined 10.100.0.0/16
 								// => slice includes admin config, warn but add to FLP
-								slicesstatus.AddSubnetWarning(&fcSlices[i], fmt.Sprintf("CIDR for '%s' (%v) overlaps with config (%s: %v)", sl.Name, cidr, otherOwner.owner, other))
+								slicesstatus.AddSubnetWarning(fcSlices[i], fmt.Sprintf("CIDR for '%s' (%v) overlaps with config (%s: %v)", sl.Name, cidr, otherOwner.owner, other))
 							}
 						}
 					}
@@ -116,7 +136,7 @@ func slicesToFCSubnetLabels(fcSlices []sliceslatest.FlowCollectorSlice, configur
 		}
 		fcSlices[i].Status.SubnetLabelsConfigured = countConfigured
 		if !hasError {
-			slicesstatus.SetReady(&fcSlices[i])
+			slicesstatus.SetReady(fcSlices[i])
 		}
 	}
 	return fcLabels

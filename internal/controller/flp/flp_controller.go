@@ -66,7 +66,11 @@ func Start(ctx context.Context, mgr *manager.Manager) (manager.PostCreateHook, e
 		).
 		Watches(
 			&sliceslatest.FlowCollectorSlice{},
-			&handler.EnqueueRequestForObject{},
+			handler.EnqueueRequestsFromMapFunc(func(_ context.Context, _ client.Object) []reconcile.Request {
+				// Since all slices are merged into a single FLP config, we're using a single-keyed reconcile request
+				// rather than EnqueueRequestForObject, so events for all modified slices don't pile up.
+				return []reconcile.Request{{NamespacedName: constants.FlowCollectorName}}
+			}),
 			reconcilers.IgnoreStatusChange,
 		)
 
@@ -86,7 +90,7 @@ func Start(ctx context.Context, mgr *manager.Manager) (manager.PostCreateHook, e
 
 type subReconciler interface {
 	context(context.Context) context.Context
-	reconcile(context.Context, *flowslatest.FlowCollector, *metricslatest.FlowMetricList, []sliceslatest.FlowCollectorSlice, []flowslatest.SubnetLabel) error
+	reconcile(context.Context, *flowslatest.FlowCollector, *metricslatest.FlowMetricList, []*sliceslatest.FlowCollectorSlice, []flowslatest.SubnetLabel) error
 	getStatus() *status.Instance
 }
 
@@ -171,17 +175,20 @@ func (r *Reconciler) reconcile(ctx context.Context, clh *helper.Client, fc *flow
 	defer fmstatus.Sync(ctx, r.Client, &fm)
 
 	// List flowcollector slices
-	fcSlices := sliceslatest.FlowCollectorSliceList{}
+	fcSlices := []*sliceslatest.FlowCollectorSlice{}
 	if fc.Spec.IsSliceEnabled() {
-		if err := r.Client.List(ctx, &fcSlices); err != nil {
+		list := sliceslatest.FlowCollectorSliceList{}
+		if err := r.Client.List(ctx, &list); err != nil {
 			return r.status.Error("CantListFlowCollectorSlices", err)
 		}
 		// Sort alphabetically
-		slices.SortFunc(fcSlices.Items, func(a, b sliceslatest.FlowCollectorSlice) int {
+		slices.SortFunc(list.Items, func(a, b sliceslatest.FlowCollectorSlice) int {
 			return strings.Compare(a.Name, b.Name)
 		})
-		slicesstatus.Reset(&fcSlices)
-		defer slicesstatus.Sync(ctx, r.Client, &fcSlices)
+		slicesstatus.Reset(&list)
+		defer slicesstatus.Sync(ctx, r.Client, &list)
+
+		fcSlices = limitSlices(&fc.Spec, list.Items)
 	}
 
 	// Create sub-reconcilers
@@ -203,7 +210,7 @@ func (r *Reconciler) reconcile(ctx context.Context, clh *helper.Client, fc *flow
 	}
 
 	for _, sr := range reconcilers {
-		if err := sr.reconcile(sr.context(ctx), fc, &fm, fcSlices.Items, subnetLabels); err != nil {
+		if err := sr.reconcile(sr.context(ctx), fc, &fm, fcSlices, subnetLabels); err != nil {
 			return sr.getStatus().Error("FLPReconcileError", err)
 		}
 	}

@@ -22,6 +22,8 @@ Resource Types:
 
 
 FlowCollectorSlice is the API allowing to decentralize some of the FlowCollector configuration per namespace tenant.
+Note that the subnet labels of all tenants are merged in a single configuration, which is why this feature requires
+collaborating tenants and must not be used for strictly isolated tenants.
 
 <table>
     <thead>

@@ -36,6 +36,7 @@ var _ = Describe("FLP FlowCollector Controller - OpenShift", Ordered, Serial, fu
 	ctxGetter := func() (context.Context, client.Client) { return ctx, k8sClient }
 	envtest.ControllerSpecs(env, ctxGetter)
 	envtest.ControllerFlowMetricsSpecs(ctxGetter)
+	envtest.ControllerSlicesSpecs(ctxGetter)
 })
 
 var _ = BeforeSuite(func() {
@@ -43,7 +44,7 @@ var _ = BeforeSuite(func() {
 		env,
 		[]manager.Registerer{flp.Start},
 		"main-namespace",
-		[]string{"other-namespace"},
+		[]string{"other-namespace", "slice-tenant"},
 	)
 })
 

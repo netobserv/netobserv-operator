@@ -117,6 +117,10 @@ func PrepareEnvTest(env Environment, controllers []manager.Registerer, opNamespa
 		},
 		ErrorIfCRDPathMissing: true,
 	}
+	// Network-restricted environments (e.g. some CI containers, openshell) have no default route,
+	// which prevents kube-apiserver from auto-detecting its advertise address and crashes
+	// at startup. envtest only serves on localhost, so force the loopback address.
+	testEnv.ControlPlane.GetAPIServer().Configure().Set("advertise-address", "127.0.0.1")
 	switch env {
 	case EnvOpenShift:
 		// We need to install the ConsolePlugin CRD to test setup of our Network Console Plugin
