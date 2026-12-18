@@ -65,7 +65,6 @@ metadata:
                 "url": "http://loki.netobserv.svc.cluster.local.:3100/"
               }
             },
-            "namespace": "netobserv",
             "networkPolicy": {
               "additionalNamespaces": [],
               "enable": true
