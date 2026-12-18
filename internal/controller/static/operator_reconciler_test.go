@@ -134,8 +134,8 @@ func TestBuildNetworkPolicy_Kindnet(t *testing.T) {
 					MatchLabels: map[string]string{"kubernetes.io/metadata.name": "kube-system"},
 				}},
 			}, Ports: []networkingv1.NetworkPolicyPort{
-				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromString("dns"))},
-				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromString("dns-tcp"))},
+				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromInt32(53))},
+				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromInt32(53))},
 			},
 		},
 	}, np.Spec.Egress)
@@ -178,8 +178,8 @@ func TestBuildNetworkPolicy_OVN(t *testing.T) {
 					MatchLabels: map[string]string{"kubernetes.io/metadata.name": "kube-system"},
 				}},
 			}, Ports: []networkingv1.NetworkPolicyPort{
-				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromString("dns"))},
-				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromString("dns-tcp"))},
+				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromInt32(53))},
+				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromInt32(53))},
 			},
 		},
 	}, np.Spec.Egress)
@@ -230,8 +230,8 @@ func TestBuildNetworkPolicy_OVN_OpenShift(t *testing.T) {
 					MatchLabels: map[string]string{"kubernetes.io/metadata.name": "openshift-dns"},
 				}},
 			}, Ports: []networkingv1.NetworkPolicyPort{
-				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromString("dns"))},
-				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromString("dns-tcp"))},
+				{Protocol: ptr.To(v1.ProtocolUDP), Port: ptr.To(intstr.FromInt32(5353))},
+				{Protocol: ptr.To(v1.ProtocolTCP), Port: ptr.To(intstr.FromInt32(5353))},
 			},
 		},
 	}, np.Spec.Egress)

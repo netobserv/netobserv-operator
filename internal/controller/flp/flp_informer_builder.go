@@ -254,7 +254,7 @@ func (b *informerBuilder) deployment() (*appsv1.Deployment, error) {
 					NodeSelector:      advancedConfig.Scheduling.NodeSelector,
 					Tolerations:       advancedConfig.Scheduling.Tolerations,
 					Affinity:          advancedConfig.Scheduling.Affinity,
-					PriorityClassName: advancedConfig.Scheduling.PriorityClassName,
+					PriorityClassName: helper.PriorityClassName(b.Vendor, advancedConfig.Scheduling),
 				},
 			},
 		},

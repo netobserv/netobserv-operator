@@ -7,12 +7,17 @@ import (
 )
 
 const (
-	OperatorName             = "netobserv-operator"
-	ControllerName           = "netobserv-controller-manager"
-	WebhookPort              = 9443
-	OperatorMetricsPort      = 8443
-	K8sAPIServerPort         = 6443
-	CPMetricsPort            = 9002
+	OperatorName        = "netobserv-operator"
+	ControllerName      = "netobserv-controller-manager"
+	WebhookPort         = 9443
+	OperatorMetricsPort = 8443
+	K8sAPIServerPort    = 6443
+	CPMetricsPort       = 9002
+	// DNSPort is the port used by the default kubernetes DNS (CoreDNS / kube-dns) pods,
+	// OpenShiftDNSPort the one used by the OpenShift DNS (dns-default) pods
+	DNSPort          = 53
+	OpenShiftDNSPort = 5353
+
 	FLPName                  = "flowlogs-pipeline"
 	FLPShortName             = "flp"
 	FLPPortName              = "flp" // must be <15 chars
@@ -59,6 +64,11 @@ const (
 	OpenShiftUWMonitoringNamespace  = "openshift-user-workload-monitoring"
 	OpenShiftConsoleNamespace       = "openshift-console"
 	OpenShiftDNSNamespace           = "openshift-dns"
+
+	// OpenShiftUserCriticalPriorityClass is the default priority class for the operands on OpenShift.
+	// OpenShift requires platform components to use either a "system-*" or the "openshift-user-critical"
+	// priority class. This class does not exist on vanilla Kubernetes, hence it is only set on OpenShift.
+	OpenShiftUserCriticalPriorityClass = "openshift-user-critical"
 )
 
 var FlowCollectorName = types.NamespacedName{Name: "cluster"}

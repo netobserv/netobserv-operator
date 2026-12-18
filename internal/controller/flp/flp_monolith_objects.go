@@ -70,6 +70,7 @@ func (b *monolithBuilder) daemonSet(annotations map[string]string) *appsv1.Daemo
 		netType,
 		annotations,
 		b.info.ClusterInfo.IsOpenShift(),
+		b.info.Vendor,
 		b.info.TLSConfig,
 	)
 	return &appsv1.DaemonSet{
@@ -105,6 +106,7 @@ func (b *monolithBuilder) deployment(annotations map[string]string) *appsv1.Depl
 		svc,
 		annotations,
 		b.info.ClusterInfo.IsOpenShift(),
+		b.info.Vendor,
 		b.info.TLSConfig,
 	)
 	replicas := b.desired.Processor.GetFLPReplicas()

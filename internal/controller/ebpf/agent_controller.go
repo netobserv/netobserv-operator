@@ -300,9 +300,10 @@ func (c *AgentController) desired(ctx context.Context, coll *flowslatest.FlowCol
 			UpdateStrategy: v1.DaemonSetUpdateStrategy{
 				Type: v1.RollingUpdateDaemonSetStrategyType,
 				RollingUpdate: &v1.RollingUpdateDaemonSet{
+					// OpenShift requires platform daemonsets to roll out with maxUnavailable 10% or 33%
 					MaxUnavailable: &intstr.IntOrString{
 						Type:   intstr.String,
-						StrVal: "25%",
+						StrVal: "33%",
 					},
 				},
 			},
@@ -333,7 +334,7 @@ func (c *AgentController) desired(ctx context.Context, coll *flowslatest.FlowCol
 					NodeSelector:      advancedConfig.Scheduling.NodeSelector,
 					Tolerations:       advancedConfig.Scheduling.Tolerations,
 					Affinity:          advancedConfig.Scheduling.Affinity,
-					PriorityClassName: advancedConfig.Scheduling.PriorityClassName,
+					PriorityClassName: helper.PriorityClassName(c.Vendor, advancedConfig.Scheduling),
 				},
 			},
 		},

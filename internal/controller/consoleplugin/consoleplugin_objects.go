@@ -259,7 +259,7 @@ func (b *builder) podTemplate(name, cmDigest string) *corev1.PodTemplateSpec {
 			NodeSelector:       b.advanced.Scheduling.NodeSelector,
 			Tolerations:        b.advanced.Scheduling.Tolerations,
 			Affinity:           b.advanced.Scheduling.Affinity,
-			PriorityClassName:  b.advanced.Scheduling.PriorityClassName,
+			PriorityClassName:  helper.PriorityClassName(b.info.Vendor, b.advanced.Scheduling),
 		},
 	}
 }
