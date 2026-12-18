@@ -137,6 +137,34 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
+  name: flowcapture-scc
+rules:
+- apiGroups:
+  - security.openshift.io
+  resourceNames:
+  - netobserv-flowcapture
+  resources:
+  - securitycontextconstraints
+  verbs:
+  - use
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flowcapture-plaintext-scc
+rules:
+- apiGroups:
+  - security.openshift.io
+  resourceNames:
+  - netobserv-flowcapture-plaintext
+  resources:
+  - securitycontextconstraints
+  verbs:
+  - use
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
   name: token-review
 rules:
 - apiGroups:
@@ -158,4 +186,16 @@ rules:
   verbs:
   - get
   - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pod-patcher
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - patch
 ---

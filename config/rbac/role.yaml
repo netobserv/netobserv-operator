@@ -25,7 +25,6 @@ rules:
   resources:
   - endpoints
   - nodes
-  - pods
   verbs:
   - get
   - list
@@ -37,6 +36,16 @@ rules:
   verbs:
   - create
   - patch
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - watch
 - apiGroups:
   - apiextensions.k8s.io
   resources:
@@ -138,6 +147,7 @@ rules:
 - apiGroups:
   - flows.netobserv.io
   resources:
+  - flowcaptures
   - flowcollectors
   - flowcollectorslices
   - flowmetrics
@@ -152,12 +162,14 @@ rules:
 - apiGroups:
   - flows.netobserv.io
   resources:
+  - flowcaptures/finalizers
   - flowcollectors/finalizers
   verbs:
   - update
 - apiGroups:
   - flows.netobserv.io
   resources:
+  - flowcaptures/status
   - flowcollectors/status
   - flowcollectorslices/status
   - flowmetrics/status
@@ -218,6 +230,9 @@ rules:
 - apiGroups:
   - rbac.authorization.k8s.io
   resourceNames:
+  - netobserv-flowcapture-informers
+  - netobserv-flowcapture-plaintext-scc
+  - netobserv-flowcapture-scc
   - netobserv-flowcollector-viewer-role
   - netobserv-flp-extra-reader
   - netobserv-hostnetwork
@@ -233,11 +248,14 @@ rules:
 - apiGroups:
   - rbac.authorization.k8s.io
   resourceNames:
+  - netobserv-flowcapture-plaintext-scc
+  - netobserv-flowcapture-scc
   - netobserv-flowcollector-viewer-role
   - netobserv-flp-extra-reader
   - netobserv-hostnetwork
   - netobserv-informers
   - netobserv-loki-writer
+  - netobserv-pod-patcher
   - netobserv-token-review
   resources:
   - clusterroles
@@ -274,7 +292,10 @@ rules:
   - security.openshift.io
   resourceNames:
   - netobserv-ebpf-agent
+  - netobserv-flowcapture
+  - netobserv-flowcapture-plaintext
   resources:
   - securitycontextconstraints
   verbs:
+  - get
   - update
