@@ -20,8 +20,7 @@ generate() {
     target="docs/$(basename $downstream_bundle)/"
     mkdir -p $target
   fi
-
-  for kind in "FlowCollector" "FlowMetric" "FlowCollectorSlice"; do
+  for kind in "FlowCollector" "FlowMetric" "FlowCollectorSlice" "FlowCapture"; do
     plural="$(printf '%s' "$kind" | tr '[:upper:]' '[:lower:]')s"
 
     if [[ "$downstream_bundle" == "" ]]; then
